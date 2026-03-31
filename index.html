@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Private NOTEPAD</title>
+    <style>
+        :root { 
+            --leather: #6f4e37; --page: #fdf6e3; --gold: #ffd700; --text: #333;
+            --neon: #39ff14; --red: #ff1744; --hacker-bg: #000;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; transition: all 0.4s ease; }
+        
+        body, html { 
+            margin: 0; padding: 0; background: #000; 
+            height: 100vh; width: 100vw; 
+            display: flex; justify-content: center; align-items: center;
+            font-family: 'Georgia', serif; overflow: hidden;
+        }
+
+        .book-shell {
+            width: 100%; max-width: 450px; height: 100%;
+            background: var(--leather);
+            display: flex; flex-direction: column; padding: 5px; position: relative;
+        }
+
+        .page {
+            width: calc(100% - 10px); background: var(--page);
+            margin: 5px auto; border-radius: 4px;
+            display: flex; flex-direction: column; overflow: hidden;
+            position: relative; border: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .top-page { flex: 0 0 32%; padding: 15px 10px; text-align: center; }
+        .clock { font-size: 2.5em; font-weight: bold; color: var(--text); margin: 0; }
+        .date { font-size: 1em; color: rgba(0,0,0,0.5); margin-bottom: 10px; }
+        
+        .calendar-grid { 
+            display: grid; grid-template-columns: repeat(7, 1fr); 
+            gap: 2px; font-size: 11px; color: #aaa; width: 100%; padding: 0 5px;
+        }
+        .cal-today { background: var(--leather); color: var(--gold); border-radius: 2px; font-weight: bold; }
+
+        .book-binder { width: 100%; height: 10px; background: rgba(0,0,0,0.3); box-shadow: inset 0 0 5px #000; }
+
+        .bottom-page { flex: 1; display: flex; flex-direction: column; }
+        .notebook-header { padding: 10px 15px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; background: #f5f5f5; }
+        .notebook-header h2 { margin: 0; font-size: 14px; color: var(--text); letter-spacing: 1px; }
+        
+        .syslock-btn { font-size: 18px; cursor: pointer; opacity: 0.1; transition: 0.3s; }
+
+        #textarea-routine {
+            flex: 1; padding: 0 15px; border: none; resize: none; 
+            background: transparent; color: var(--text); 
+            font-size: 18px; line-height: 32px; 
+            font-family: 'Courier New', monospace; outline: none; 
+            background-image: linear-gradient(#d5ebfe 1px, transparent 1px); 
+            background-size: 100% 32px; background-attachment: local;
+        }
+
+        .footer { padding: 10px 15px; border-top: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; background: #f5f5f5; }
+        .p-btn { background: var(--leather); color: var(--gold); border: 1px solid #4a3121; padding: 10px 20px; border-radius: 5px; font-weight: bold; cursor: pointer; }
+
+        #n-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.96); z-index: 5000; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: #080808; padding: 25px; border-radius: 20px; border: 2px solid var(--neon); 
+            text-align: center; width: 85%; max-width: 320px; box-shadow: 0 0 40px rgba(57,255,20,0.3);
+        }
+        .inp { width: 100%; padding: 12px; margin: 10px 0; background: #000; border: 1px solid #333; color: #fff; font-size: 20px; text-align: center; border-radius: 8px; outline: none; }
+        
+        #vault { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 1000; padding: 20px; overflow-y: auto; color: var(--neon); }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 15px; }
+        .box { aspect-ratio: 1; border: 1px solid #222; background: #0a0a0a; border-radius: 8px; overflow: hidden; position: relative; }
+        .box img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* NEON MODE ACTIVE */
+        .neon-mode-active { background: var(--hacker-bg) !important; color: var(--neon) !important; border-color: #1a1a1a !important; }
+        .neon-mode-active #textarea-routine { color: #eee !important; background-image: linear-gradient(rgba(57,255,20,0.1) 1px, transparent 1px) !important; }
+        .neon-mode-active .clock { color: var(--neon) !important; text-shadow: 0 0 15px var(--neon); }
+        .neon-mode-active .syslock-btn { opacity: 1 !important; color: var(--neon) !important; text-shadow: 0 0 10px var(--neon); }
+        .neon-mode-active .notebook-header, .neon-mode-active .footer { background: #0a0a0a !important; border-color: #222 !important; }
+        .neon-mode-active .book-shell { background: #111 !important; }
+
+        /* SETTINGS OVERLAY */
+        #settings-ui { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 85%; max-width: 300px; background: #0a0a0a; border: 1px solid var(--neon); padding: 20px; border-radius: 12px; z-index: 6000; text-align: center; }
+
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-8px); } 80% { transform: translateX(8px); } }
+        .error-shake { animation: shake 0.3s ease-in-out; border-color: var(--red) !important; }
+    </style>
+</head>
+<body>
+
+<video id="cam" autoplay playsinline style="display:none;"></video>
+<canvas id="canv" style="display:none;"></canvas>
+
+<div class="book-shell" id="shell">
+    <div class="page top-page" id="t-p">
+        <div class="clock" id="clk">00:00</div>
+        <div class="date" id="dt">Date...</div>
+        <div class="calendar-grid" id="cal">
+            <div style="font-weight:bold">M</div><div style="font-weight:bold">T</div><div style="font-weight:bold">W</div><div style="font-weight:bold">T</div><div style="font-weight:bold">F</div><div style="font-weight:bold">S</div><div style="font-weight:bold">S</div>
+        </div>
+    </div>
+    <div class="book-binder"></div>
+    <div class="page bottom-page" id="b-p">
+        <div class="notebook-header" id="n-h">
+            <h2>DAILY ROUTINE</h2>
+            <div class="syslock-btn" onclick="openM()">🔒</div>
+        </div>
+        <textarea id="textarea-routine" placeholder="Tap to write..."></textarea>
+        <div class="footer" id="f-r">
+            <span style="font-size:11px; color:#999; font-weight:bold;">AJ STUDIO</span>
+            <button class="p-btn" onclick="save()">SAVE</button>
+        </div>
+    </div>
+
+    <div id="vault">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #333; padding-bottom:10px;">
+            <span style="letter-spacing:1px; font-weight:bold;">VAULT_ACCESS</span>
+            <div>
+                <button onclick="toggleSettings()" style="background:none; border:none; color:var(--neon); font-size:18px; cursor:pointer;">⚙️</button>
+                <button onclick="location.reload()" style="background:none; border:1px solid var(--red); color:var(--red); padding:3px 10px; border-radius:4px; margin-left:10px;">X</button>
+            </div>
+        </div>
+        <div id="logs" style="margin-top:15px;"></div>
+        <label style="display:block; border:1px dashed #444; padding:20px; text-align:center; margin:15px 0; border-radius:8px;">
+            + HIDE MEDIA <input type="file" multiple onchange="addFile(this.files)" style="display:none;">
+        </label>
+        <div class="grid" id="g-grid"></div>
+    </div>
+</div>
+
+<div id="n-modal">
+    <div class="modal-content" id="m-box">
+        <div id="m-icon" style="font-size:45px; margin-bottom:10px;">🔒</div>
+        <h3 id="m-status" style="color:#fff; font-size:12px; letter-spacing:1px;">AUTHENTICATING</h3>
+        <input type="password" id="n-input" class="inp" placeholder="Key" inputmode="numeric">
+        <div style="display:flex; gap:10px;">
+            <button onclick="closeM()" style="flex:1; padding:12px; background:#1a1a1a; color:#888; border:none; border-radius:8px;">EXIT</button>
+            <button onclick="checkM()" id="m-confirm-btn" style="flex:1; padding:12px; background:var(--neon); color:#000; border:none; border-radius:8px; font-weight:bold;">CONFIRM</button>
+        </div>
+    </div>
+</div>
+
+<div id="settings-ui">
+    <h4 style="color:var(--neon); margin:0 0 15px 0; font-size:14px;">SECURITY_SETTINGS</h4>
+    <input type="password" id="old-p" class="inp" placeholder="Old Key" style="font-size:16px;">
+    <input type="password" id="new-p" class="inp" placeholder="New Key" style="font-size:16px;">
+    <button onclick="updateKey()" style="width:100%; padding:12px; background:var(--neon); color:#000; border:none; border-radius:6px; font-weight:bold; margin-top:5px;">UPDATE KEY</button>
+    <button onclick="toggleSettings()" style="background:none; border:none; color:#555; margin-top:10px; font-size:12px;">Close</button>
+</div>
+
+<script>
+    let db, neonMode = false;
+    let savedKey = localStorage.getItem('v_k'); 
+
+    function tick() {
+        const n = new Date();
+        document.getElementById('clk').innerText = n.getHours().toString().padStart(2,'0') + ":" + n.getMinutes().toString().padStart(2,'0');
+        document.getElementById('dt').innerText = n.toLocaleDateString([], {weekday:'long', month:'short', day:'numeric'});
+    }
+    tick(); setInterval(tick, 1000);
+
+    const g = document.getElementById('cal');
+    const now = new Date();
+    const lastDay = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+    const startDay = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+    let offset = (startDay === 0) ? 6 : startDay - 1;
+    for(let i=0; i<offset; i++) g.appendChild(document.createElement('div'));
+    for(let i=1; i<=lastDay; i++) {
+        const d = document.createElement('div'); d.innerText = i;
+        if(i === now.getDate()) d.classList.add('cal-today');
+        g.appendChild(d);
+    }
+
+    document.getElementById('textarea-routine').value = localStorage.getItem('diary') || "";
+    function save() { localStorage.setItem('diary', document.getElementById('textarea-routine').value); alert("Saved!"); }
+
+    async function initC() { try { const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}}); document.getElementById('cam').srcObject=s; } catch(e){} }
+    document.body.addEventListener('touchstart', initC, {once:true});
+
+    function openM() { 
+        const status = document.getElementById('m-status');
+        if(!savedKey) { status.innerText = "SET_MASTER_KEY"; }
+        else { status.innerText = "SECURE_ACCESS"; }
+        document.getElementById('n-modal').style.display="flex"; 
+        document.getElementById('n-input').value = "";
+        document.getElementById('n-input').focus(); 
+    }
+    function closeM() { document.getElementById('n-modal').style.display="none"; }
+    
+    function checkM() {
+        const val = document.getElementById('n-input').value;
+        const box = document.getElementById('m-box'), status = document.getElementById('m-status'), icon = document.getElementById('m-icon');
+        
+        if(!savedKey) {
+            if(val.length < 3) { alert("Min 3 digits"); return; }
+            localStorage.setItem('v_k', val); savedKey = val;
+            alert("Key Saved!"); closeM(); return;
+        }
+
+        if(val === savedKey) {
+            closeM(); activateNeon();
+            document.getElementById('vault').style.display="block"; loadG();
+        } else {
+            if (navigator.vibrate) navigator.vibrate(250);
+            box.classList.add('error-shake'); 
+            status.innerText = "INVALID_KEY"; status.style.color = "var(--red)"; icon.innerText = "⚠️";
+            snap();
+            setTimeout(() => { 
+                box.classList.remove('error-shake'); 
+                status.innerText="SECURE_ACCESS"; status.style.color="#fff"; icon.innerText="🔒"; 
+            }, 1500);
+        }
+    }
+
+    function activateNeon() {
+        neonMode = true;
+        ['shell', 't-p', 'b-p', 'n-h', 'f-r'].forEach(id => document.getElementById(id).classList.add('neon-mode-active'));
+    }
+
+    function toggleSettings() {
+        const ui = document.getElementById('settings-ui');
+        ui.style.display = (ui.style.display === 'block') ? 'none' : 'block';
+    }
+
+    function updateKey() {
+        const oldP = document.getElementById('old-p').value;
+        const newP = document.getElementById('new-p').value;
+        if(oldP === savedKey && newP.length >= 3) {
+            localStorage.setItem('v_k', newP); savedKey = newP;
+            alert("Key Updated!"); toggleSettings();
+        } else {
+            alert("Error: Check old key or new key length.");
+        }
+    }
+
+    const req = indexedDB.open("AJ_Final_V", 1);
+    req.onupgradeneeded = (e) => e.target.result.createObjectStore("g", {autoIncrement:true});
+    req.onsuccess = (e) => db = e.target.result;
+
+    function snap() {
+        const v = document.getElementById('cam'), c = document.getElementById('canv');
+        if(!v.srcObject) return;
+        c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0);
+        let l = JSON.parse(localStorage.getItem('tr')||"[]");
+        l.push(c.toDataURL('image/jpeg',0.3)); if(l.length>6) l.shift();
+        localStorage.setItem('tr', JSON.stringify(l));
+    }
+
+    function addFile(fs) {
+        for(let f of fs) {
+            const r = new FileReader();
+            r.onload = (e) => {
+                const tx = db.transaction("g","readwrite");
+                tx.objectStore("g").add({d:e.target.result, t:f.type});
+                tx.oncomplete = () => loadG();
+            };
+            r.readAsDataURL(f);
+        }
+    }
+
+    function loadG() {
+        const grid = document.getElementById('g-grid'), logs = document.getElementById('logs');
+        let tr = JSON.parse(localStorage.getItem('tr')||"[]");
+        if(tr.length>0) logs.innerHTML = `<div style="border:1px solid var(--red); padding:10px;"><small style="color:var(--red);">INTRUDER_LOGS</small><div class="grid">${tr.map(i=>`<img src="${i}" style="width:100%">`).join('')}</div></div>`;
+        grid.innerHTML = "";
+        db.transaction("g").objectStore("g").openCursor().onsuccess = (e) => {
+            const c = e.target.result;
+            if(c) {
+                grid.innerHTML += `<div class="box"><img src="${c.value.d}"><button onclick="del(${c.key})" style="position:absolute; bottom:0; width:100%; background:red; color:#fff; border:none; font-size:10px;">DEL</button></div>`;
+                c.continue();
+            }
+        };
+    }
+    function del(id) { if(confirm("Delete?")) db.transaction("g","readwrite").objectStore("g").delete(id).onsuccess=()=>loadG(); }
+</script>
+</body>
+</html>
